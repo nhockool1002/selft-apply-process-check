@@ -112,7 +112,7 @@ router.get('/applications/:id', async (req, res) => {
 // POST /api/applications - Add new application
 router.post('/applications', async (req, res) => {
   try {
-    const { company, position, applied_date, status, interview_date, notes } = req.body;
+    const { company, position, applied_date, status, interview_date, start_date, notes } = req.body;
 
     if (!company || !company.trim()) {
       return res.status(400).json({ success: false, message: 'Tên công ty là bắt buộc' });
@@ -122,9 +122,9 @@ router.post('/applications', async (req, res) => {
     const statusFinal = status || 'APPLIED';
 
     const result = await queryRun(
-      `INSERT INTO applications (company, position, applied_date, status, interview_date, notes, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
-      [company.trim(), (position || '').trim(), appliedDateFinal, statusFinal, interview_date || '', notes || '']
+      `INSERT INTO applications (company, position, applied_date, status, interview_date, start_date, notes, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+      [company.trim(), (position || '').trim(), appliedDateFinal, statusFinal, interview_date || '', start_date || '', notes || '']
     );
 
     const newApp = await queryGet('SELECT * FROM applications WHERE id = ?', [result.lastID]);
@@ -137,7 +137,7 @@ router.post('/applications', async (req, res) => {
 // PUT /api/applications/:id - Update application
 router.put('/applications/:id', async (req, res) => {
   try {
-    const { company, position, applied_date, status, interview_date, notes } = req.body;
+    const { company, position, applied_date, status, interview_date, start_date, notes } = req.body;
     const { id } = req.params;
 
     const existing = await queryGet('SELECT * FROM applications WHERE id = ?', [id]);
@@ -150,13 +150,14 @@ router.put('/applications/:id', async (req, res) => {
     const updatedAppliedDate = applied_date !== undefined ? applied_date : existing.applied_date;
     const updatedStatus = status !== undefined ? status : existing.status;
     const updatedInterviewDate = interview_date !== undefined ? interview_date : existing.interview_date;
+    const updatedStartDate = start_date !== undefined ? start_date : existing.start_date;
     const updatedNotes = notes !== undefined ? notes : existing.notes;
 
     await queryRun(
       `UPDATE applications 
-       SET company = ?, position = ?, applied_date = ?, status = ?, interview_date = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
+       SET company = ?, position = ?, applied_date = ?, status = ?, interview_date = ?, start_date = ?, notes = ?, updated_at = CURRENT_TIMESTAMP
        WHERE id = ?`,
-      [updatedCompany, updatedPosition, updatedAppliedDate, updatedStatus, updatedInterviewDate, updatedNotes, id]
+      [updatedCompany, updatedPosition, updatedAppliedDate, updatedStatus, updatedInterviewDate, updatedStartDate, updatedNotes, id]
     );
 
     const updatedApp = await queryGet('SELECT * FROM applications WHERE id = ?', [id]);

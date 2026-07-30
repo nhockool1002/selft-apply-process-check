@@ -25,6 +25,7 @@ db.serialize(() => {
       applied_date TEXT NOT NULL,
       status TEXT DEFAULT 'APPLIED',
       interview_date TEXT DEFAULT '',
+      start_date TEXT DEFAULT '',
       notes TEXT DEFAULT '',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -34,6 +35,9 @@ db.serialize(() => {
       console.error('Error creating table:', err.message);
       return;
     }
+
+    // Ensure start_date column exists for older DB instances
+    db.run("ALTER TABLE applications ADD COLUMN start_date TEXT DEFAULT ''", () => {});
 
     // Seed sample data if empty
     db.get('SELECT COUNT(*) AS count FROM applications', [], (err, row) => {

@@ -21,7 +21,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const appliedDateInput = document.getElementById('applied_date');
   const statusSelect = document.getElementById('status');
   const interviewDateInput = document.getElementById('interview_date');
+  const startDateInput = document.getElementById('start_date');
   const notesInput = document.getElementById('notes');
+
+  // View Switcher Elements
+  const tabTableView = document.getElementById('tabTableView');
+  const tabCalendarView = document.getElementById('tabCalendarView');
+  const tableViewContainer = document.getElementById('tableView');
+  const calendarViewContainer = document.getElementById('calendarView');
+
+  // Calendar Elements
+  const calTitle = document.getElementById('calTitle');
+  const calGridBody = document.getElementById('calGridBody');
+  const calPrevBtn = document.getElementById('calPrevBtn');
+  const calTodayBtn = document.getElementById('calTodayBtn');
+  const calNextBtn = document.getElementById('calNextBtn');
+  let currentCalDate = new Date();
 
   const btnOpenAddModal = document.getElementById('btnOpenAddModal');
   const btnCloseModal = document.getElementById('btnCloseModal');
@@ -33,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const quickAppliedDate = document.getElementById('quickAppliedDate');
   const quickStatus = document.getElementById('quickStatus');
   const quickInterviewDate = document.getElementById('quickInterviewDate');
+  const quickStartDate = document.getElementById('quickStartDate');
   const quickNotes = document.getElementById('quickNotes');
   const btnQuickAdd = document.getElementById('btnQuickAdd');
 
@@ -93,6 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (json.success) {
         applicationsData = json.data;
         renderTable(applicationsData);
+        renderCalendar();
       }
     } catch (err) {
       console.error('Error fetching applications:', err);
@@ -148,6 +165,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </select>
           </td>
           <td>${escapeHtml(app.interview_date || '-')}</td>
+          <td>${formatDate(app.start_date)}</td>
           <td class="notes-cell" title="${escapeHtml(app.notes || '')}">${escapeHtml(app.notes || '-')}</td>
           <td style="text-align: center;">
             <div class="actions-cell" style="justify-content: center;">
@@ -211,6 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const applied_date = document.getElementById('quickAppliedDate').value;
     const status = document.getElementById('quickStatus').value;
     const interview_date = document.getElementById('quickInterviewDate').value.trim();
+    const start_date = document.getElementById('quickStartDate').value;
     const notes = document.getElementById('quickNotes').value.trim();
 
     if (!company) {
@@ -223,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/applications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ company, position, applied_date, status, interview_date, notes })
+        body: JSON.stringify({ company, position, applied_date, status, interview_date, start_date, notes })
       });
       const json = await res.json();
 
@@ -232,6 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('quickCompany').value = '';
         document.getElementById('quickPosition').value = '';
         document.getElementById('quickInterviewDate').value = '';
+        document.getElementById('quickStartDate').value = '';
         document.getElementById('quickNotes').value = '';
         document.getElementById('quickCompany').focus();
 
@@ -341,6 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
       applied_date: appliedDateInput.value,
       status: statusSelect.value,
       interview_date: interviewDateInput.value.trim(),
+      start_date: startDateInput.value,
       notes: notesInput.value.trim()
     };
 
@@ -367,6 +388,162 @@ document.addEventListener('DOMContentLoaded', () => {
       alert('Không thể kết nối máy chủ');
     }
   });
+
+  // Render Calendar View
+  function renderCalendar() {
+    if (!calGridBody || !calTitle) return;
+
+    const year = currentCalDate.getFullYear();
+    const month = currentCalDate.getMonth(); // 0-11
+
+    const monthNames = ['Tháng 01', 'Tháng 02', 'Tháng 03', 'Tháng 04', 'Tháng 05', 'Tháng 06', 'Tháng 07', 'Tháng 08', 'Tháng 09', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+    calTitle.textContent = `${monthNames[month]} / ${year}`;
+
+    const firstDayIndex = new Date(year, month, 1).getDay(); // 0 is Sun
+    const startDayOffset = (firstDayIndex === 0 ? 6 : firstDayIndex - 1);
+    
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    // Map events by date YYYY-MM-DD
+    const eventsByDate = {};
+
+    applicationsData.forEach(app => {
+      // 1. Phỏng vấn
+      if (app.interview_date) {
+        const match = app.interview_date.match(/\d{4}-\d{2}-\d{2}/);
+        const dateKey = match ? match[0] : null;
+        if (dateKey) {
+          if (!eventsByDate[dateKey]) eventsByDate[dateKey] = [];
+          eventsByDate[dateKey].push({
+            type: 'interview',
+            title: `🟣 ${app.company}`,
+            app
+          });
+        }
+      }
+
+      // 2. Start Date
+      if (app.start_date) {
+        const dateKey = app.start_date;
+        if (!eventsByDate[dateKey]) eventsByDate[dateKey] = [];
+        eventsByDate[dateKey].push({
+          type: 'start',
+          title: `🟢 Start: ${app.company}`,
+          app
+        });
+      }
+
+      // 3. Applied Date
+      if (app.applied_date) {
+        const dateKey = app.applied_date;
+        if (!eventsByDate[dateKey]) eventsByDate[dateKey] = [];
+        eventsByDate[dateKey].push({
+          type: 'applied',
+          title: `🟡 Apply: ${app.company}`,
+          app
+        });
+      }
+    });
+
+    let cellsHtml = '';
+
+    // Prev month days
+    for (let i = startDayOffset; i > 0; i--) {
+      const dayNum = daysInPrevMonth - i + 1;
+      cellsHtml += `<div class="calendar-day-cell other-month"><div class="day-number">${dayNum}</div></div>`;
+    }
+
+    // Current month days
+    for (let day = 1; day <= daysInMonth; day++) {
+      const monthStr = String(month + 1).padStart(2, '0');
+      const dayStr = String(day).padStart(2, '0');
+      const dateKey = `${year}-${monthStr}-${dayStr}`;
+      const isToday = dateKey === todayStr;
+
+      const dayEvents = eventsByDate[dateKey] || [];
+
+      let eventsHtml = dayEvents.map(evt => {
+        return `
+          <div class="calendar-event-chip event-type-${evt.type}" data-id="${evt.app.id}" title="${evt.title} - ${evt.app.position || ''}">
+            ${evt.title}
+          </div>
+        `;
+      }).join('');
+
+      cellsHtml += `
+        <div class="calendar-day-cell ${isToday ? 'is-today' : ''}">
+          <div class="day-header-row">
+            <span class="day-number">${day}</span>
+          </div>
+          <div class="events-list">
+            ${eventsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    // Next month padding
+    const totalCells = startDayOffset + daysInMonth;
+    const remainingCells = (totalCells > 35 ? 42 : 35) - totalCells;
+    for (let i = 1; i <= remainingCells; i++) {
+      cellsHtml += `<div class="calendar-day-cell other-month"><div class="day-number">${i}</div></div>`;
+    }
+
+    calGridBody.innerHTML = cellsHtml;
+
+    // Click event chip
+    calGridBody.querySelectorAll('.calendar-event-chip').forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = chip.getAttribute('data-id');
+        const app = applicationsData.find(a => a.id == id);
+        if (app) openEditModal(app);
+      });
+    });
+  }
+
+  // Calendar Navigation
+  if (calPrevBtn) {
+    calPrevBtn.onclick = () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() - 1);
+      renderCalendar();
+    };
+  }
+
+  if (calNextBtn) {
+    calNextBtn.onclick = () => {
+      currentCalDate.setMonth(currentCalDate.getMonth() + 1);
+      renderCalendar();
+    };
+  }
+
+  if (calTodayBtn) {
+    calTodayBtn.onclick = () => {
+      currentCalDate = new Date();
+      renderCalendar();
+    };
+  }
+
+  // View Switcher Tabs
+  if (tabTableView && tabCalendarView) {
+    tabTableView.onclick = () => {
+      tabTableView.classList.add('active');
+      tabCalendarView.classList.remove('active');
+      tableViewContainer.style.display = 'block';
+      calendarViewContainer.style.display = 'none';
+    };
+
+    tabCalendarView.onclick = () => {
+      tabCalendarView.classList.add('active');
+      tabTableView.classList.remove('active');
+      tableViewContainer.style.display = 'none';
+      calendarViewContainer.style.display = 'block';
+      renderCalendar();
+    };
+  }
 
   // Event Listeners for Filters
   filterBtns.forEach(btn => {

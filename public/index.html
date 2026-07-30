@@ -65,21 +65,30 @@
 
     <!-- Toolbar & Filters -->
     <div class="toolbar">
-      <div class="filters-group">
-        <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-right: 0.25rem;">LỌC:</span>
-        <button class="filter-btn active" data-status="ALL">Tất cả</button>
-        <button class="filter-btn" data-status="APPLIED">🟡 Đã Nộp</button>
-        <button class="filter-btn" data-status="INTERVIEW">🟣 Phỏng Vấn</button>
-        <button class="filter-btn" data-status="OFFERED">🟢 Offer</button>
-        <button class="filter-btn" data-status="REJECTED">🔴 Từ Chối</button>
-        <button class="filter-btn" data-status="WITHDRAWN">⚪ Đã Hủy</button>
-      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; width: 100%; flex-wrap: wrap; gap: 1rem; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+        <!-- View Switcher -->
+        <div class="view-switcher">
+          <button class="view-tab-btn active" id="tabTableView" data-view="table">📊 Bảng Tính</button>
+          <button class="view-tab-btn" id="tabCalendarView" data-view="calendar">📅 Lịch Phỏng Vấn & Start Date</button>
+        </div>
 
-      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-        <div class="search-box">
+        <div class="search-box" style="flex: 1; max-width: 350px;">
           <span>🔍</span>
           <input type="text" id="searchInput" placeholder="Tìm tên công ty, vị trí, ghi chú...">
         </div>
+      </div>
+
+      <div class="filters-group" style="width: 100%; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-right: 0.25rem;">LỌC:</span>
+          <button class="filter-btn active" data-status="ALL">Tất cả</button>
+          <button class="filter-btn" data-status="APPLIED">🟡 Đã Nộp</button>
+          <button class="filter-btn" data-status="INTERVIEW">🟣 Phỏng Vấn</button>
+          <button class="filter-btn" data-status="OFFERED">🟢 Offer</button>
+          <button class="filter-btn" data-status="REJECTED">🔴 Từ Chối</button>
+          <button class="filter-btn" data-status="WITHDRAWN">⚪ Đã Hủy</button>
+        </div>
+
         <select class="table-select" id="sortSelect" style="width: auto; min-width: 150px;">
           <option value="newest">Mới nhất trước</option>
           <option value="oldest">Cũ nhất trước</option>
@@ -89,17 +98,18 @@
     </div>
 
     <!-- Spreadsheet Table View -->
-    <div class="table-container">
+    <div class="table-container" id="tableView">
       <table class="spreadsheet-table">
         <thead>
           <tr>
-            <th style="width: 20%;">Công ty</th>
-            <th style="width: 16%;">Vị trí / Role</th>
-            <th style="width: 12%;">Ngày Apply</th>
-            <th style="width: 15%;">Trạng thái</th>
-            <th style="width: 15%;">Ngày phỏng vấn</th>
-            <th>Ghi chú (Notes)</th>
-            <th style="width: 100px; text-align: center;">Thao tác</th>
+            <th style="width: 18%;">Công ty</th>
+            <th style="width: 15%;">Vị trí / Role</th>
+            <th style="width: 11%;">Ngày Apply</th>
+            <th style="width: 14%;">Trạng thái</th>
+            <th style="width: 14%;">Phỏng vấn</th>
+            <th style="width: 11%;">Ngày nhận việc</th>
+            <th>Ghi chú</th>
+            <th style="width: 90px; text-align: center;">Thao tác</th>
           </tr>
         </thead>
         <tbody id="appTableBody">
@@ -124,10 +134,13 @@
               </select>
             </td>
             <td>
-              <input type="text" id="quickInterviewDate" class="table-input" placeholder="dd/mm/yyyy hh:mm">
+              <input type="text" id="quickInterviewDate" class="table-input" placeholder="YYYY-MM-DD (hoặc text)">
             </td>
             <td>
-              <input type="text" id="quickNotes" class="table-input" placeholder="Ghi chú nhanh...">
+              <input type="date" id="quickStartDate" class="table-input">
+            </td>
+            <td>
+              <input type="text" id="quickNotes" class="table-input" placeholder="Ghi chú...">
             </td>
             <td style="text-align: center;">
               <button class="btn btn-primary" id="btnQuickAdd" style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
@@ -138,6 +151,37 @@
           <!-- Rows will be rendered dynamically by app.js -->
         </tbody>
       </table>
+    </div>
+
+    <!-- Calendar View Container -->
+    <div class="calendar-container" id="calendarView" style="display: none;">
+      <div class="calendar-header">
+        <div class="calendar-nav">
+          <button class="btn btn-outline" id="calPrevBtn">◀ Tháng trước</button>
+          <button class="btn btn-outline" id="calTodayBtn">Hôm nay</button>
+          <button class="btn btn-outline" id="calNextBtn">Tháng sau ▶</button>
+        </div>
+        <h2 class="calendar-title" id="calTitle">Tháng 07/2026</h2>
+      </div>
+
+      <div class="calendar-legend">
+        <span class="legend-item"><span class="legend-dot" style="background-color: #a855f7;"></span> 🟣 Phỏng Vấn (Interview)</span>
+        <span class="legend-item"><span class="legend-dot" style="background-color: #10b981;"></span> 🟢 Ngày Nhận Việc (Start Date)</span>
+        <span class="legend-item"><span class="legend-dot" style="background-color: #38bdf8;"></span> 🟡 Ngày Apply (Applied Date)</span>
+      </div>
+
+      <div class="calendar-grid-header">
+        <div>Thứ 2</div>
+        <div>Thứ 3</div>
+        <div>Thứ 4</div>
+        <div>Thứ 5</div>
+        <div>Thứ 6</div>
+        <div>Thứ 7</div>
+        <div>Chủ Nhật</div>
+      </div>
+      <div class="calendar-grid-body" id="calGridBody">
+        <!-- Calendar days rendered dynamically -->
+      </div>
     </div>
   </div>
 
@@ -174,9 +218,15 @@
             </select>
           </div>
         </div>
-        <div class="form-group">
-          <label for="interview_date">Thời Gian / Chi Tiết Phỏng Vấn</label>
-          <input type="text" id="interview_date" class="form-control" placeholder="Ví dụ: 14:00 05/08/2026 (Vòng Tech)">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label for="interview_date">Thời Gian Phỏng Vấn</label>
+            <input type="text" id="interview_date" class="form-control" placeholder="YYYY-MM-DD 14:00 (hoặc text)">
+          </div>
+          <div class="form-group">
+            <label for="start_date">Ngày Nhận Việc (Onboarding)</label>
+            <input type="date" id="start_date" class="form-control">
+          </div>
         </div>
         <div class="form-group">
           <label for="notes">Ghi Chú (Notes)</label>
