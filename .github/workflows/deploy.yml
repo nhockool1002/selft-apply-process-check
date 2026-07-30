@@ -1,0 +1,55 @@
+name: Deploy CV Application Tracker to aaPanel Server
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy to Server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT || 22 }}
+          script: |
+            echo "🚀 Starting Deployment on aaPanel Server..."
+            
+            # Navigate to target app directory
+            TARGET_DIR="${{ secrets.TARGET_DIR || '/www/wwwroot/cv-tracker' }}"
+            
+            if [ ! -d "$TARGET_DIR" ]; then
+              echo "Thư mục $TARGET_DIR chưa tồn tại. Tạo thư mục..."
+              mkdir -p "$TARGET_DIR"
+            fi
+            
+            cd "$TARGET_DIR"
+            
+            # If git repository is initialized
+            if [ -d ".git" ]; then
+              echo "🔄 Updating git repository..."
+              git fetch --all
+              git reset --hard origin/main || git reset --hard origin/master
+            else
+              echo "⚠️ Git repository chưa được khởi tạo tại $TARGET_DIR. Vui lòng clone repo vào thư mục trước."
+              exit 1
+            fi
+            
+            # Run Docker Compose
+            echo "🐳 Rebuilding and restarting Docker Compose..."
+            docker compose down || true
+            docker compose up -d --build
+            
+            # Clean prune unused images
+            docker image prune -f
+            
+            echo "✅ Deployment Successful!"

@@ -1,0 +1,500 @@
+document.addEventListener('DOMContentLoaded', () => {
+  // DOM Elements
+  const appTableBody = document.getElementById('appTableBody');
+  const searchInput = document.getElementById('searchInput');
+  const sortSelect = document.getElementById('sortSelect');
+  const filterBtns = document.querySelectorAll('.filter-btn');
+  
+  // Stats Elements
+  const statTotal = document.getElementById('statTotal');
+  const statInterview = document.getElementById('statInterview');
+  const statOffered = document.getElementById('statOffered');
+  const statRejected = document.getElementById('statRejected');
+
+  // Modal & Form Elements
+  const appModal = document.getElementById('appModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const appForm = document.getElementById('appForm');
+  const appIdInput = document.getElementById('appId');
+  const companyInput = document.getElementById('company');
+  const positionInput = document.getElementById('position');
+  const appliedDateInput = document.getElementById('applied_date');
+  const statusSelect = document.getElementById('status');
+  const interviewDateInput = document.getElementById('interview_date');
+  const notesInput = document.getElementById('notes');
+
+  const btnOpenAddModal = document.getElementById('btnOpenAddModal');
+  const btnCloseModal = document.getElementById('btnCloseModal');
+  const btnCancelModal = document.getElementById('btnCancelModal');
+  
+  // Quick Add Row Inputs
+  const quickCompany = document.getElementById('quickCompany');
+  const quickPosition = document.getElementById('quickPosition');
+  const quickAppliedDate = document.getElementById('quickAppliedDate');
+  const quickStatus = document.getElementById('quickStatus');
+  const quickInterviewDate = document.getElementById('quickInterviewDate');
+  const quickNotes = document.getElementById('quickNotes');
+  const btnQuickAdd = document.getElementById('btnQuickAdd');
+
+  // Export / Import
+  const btnExport = document.getElementById('btnExport');
+  const btnImport = document.getElementById('btnImport');
+  const importFileInput = document.getElementById('importFileInput');
+
+  // State
+  let currentFilter = 'ALL';
+  let currentSearch = '';
+  let currentSort = 'newest';
+  let applicationsData = [];
+
+  // Set default today date for quick add
+  const today = new Date().toISOString().split('T')[0];
+  if (quickAppliedDate) quickAppliedDate.value = today;
+  if (appliedDateInput) appliedDateInput.value = today;
+
+  // Status mapping helper
+  const STATUS_CONFIG = {
+    APPLIED: { label: 'Đã nộp CV', class: 'status-APPLIED', icon: '🟡' },
+    INTERVIEW: { label: 'Phỏng vấn', class: 'status-INTERVIEW', icon: '🟣' },
+    OFFERED: { label: 'Nhận Offer', class: 'status-OFFERED', icon: '🟢' },
+    REJECTED: { label: 'Bị từ chối', class: 'status-REJECTED', icon: '🔴' },
+    WITHDRAWN: { label: 'Đã hủy', class: 'status-WITHDRAWN', icon: '⚪' }
+  };
+
+  // Fetch Stats
+  async function fetchStats() {
+    try {
+      const res = await fetch('/api/stats');
+      const json = await res.json();
+      if (json.success) {
+        const { total, byStatus } = json.data;
+        statTotal.textContent = total;
+        statInterview.textContent = byStatus.INTERVIEW || 0;
+        statOffered.textContent = byStatus.OFFERED || 0;
+        statRejected.textContent = byStatus.REJECTED || 0;
+      }
+    } catch (err) {
+      console.error('Error fetching stats:', err);
+    }
+  }
+
+  // Fetch Applications & Render
+  async function fetchApplications() {
+    try {
+      const queryParams = new URLSearchParams({
+        status: currentFilter,
+        search: currentSearch,
+        sort: currentSort
+      });
+
+      const res = await fetch(`/api/applications?${queryParams}`);
+      const json = await res.json();
+
+      if (json.success) {
+        applicationsData = json.data;
+        renderTable(applicationsData);
+      }
+    } catch (err) {
+      console.error('Error fetching applications:', err);
+    }
+  }
+
+  // Format Date dd/mm/yyyy
+  function formatDate(dateStr) {
+    if (!dateStr) return '-';
+    // If it's YYYY-MM-DD
+    const parts = dateStr.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return dateStr;
+  }
+
+  // Render Table
+  function renderTable(apps) {
+    // Preserve quick add row
+    const quickAddHtml = document.querySelector('.quick-add-row').outerHTML;
+    
+    if (apps.length === 0) {
+      appTableBody.innerHTML = quickAddHtml + `
+        <tr>
+          <td colspan="7">
+            <div class="empty-state">
+              <div style="font-size: 2.5rem;">📭</div>
+              <p>Chưa có dữ liệu nộp CV nào phù hợp với bộ lọc</p>
+            </div>
+          </td>
+        </tr>
+      `;
+      rebindQuickAddEvents();
+      return;
+    }
+
+    let rowsHtml = apps.map(app => {
+      const statusObj = STATUS_CONFIG[app.status] || STATUS_CONFIG.APPLIED;
+      
+      return `
+        <tr data-id="${app.id}">
+          <td class="company-cell">${escapeHtml(app.company)}</td>
+          <td class="position-cell">${escapeHtml(app.position || '-')}</td>
+          <td>${formatDate(app.applied_date)}</td>
+          <td>
+            <select class="table-select inline-status-select ${statusObj.class}" data-id="${app.id}" style="font-weight: 600;">
+              <option value="APPLIED" ${app.status === 'APPLIED' ? 'selected' : ''}>🟡 Đã nộp CV</option>
+              <option value="INTERVIEW" ${app.status === 'INTERVIEW' ? 'selected' : ''}>🟣 Phỏng vấn</option>
+              <option value="OFFERED" ${app.status === 'OFFERED' ? 'selected' : ''}>🟢 Nhận Offer</option>
+              <option value="REJECTED" ${app.status === 'REJECTED' ? 'selected' : ''}>🔴 Bị từ chối</option>
+              <option value="WITHDRAWN" ${app.status === 'WITHDRAWN' ? 'selected' : ''}>⚪ Đã hủy</option>
+            </select>
+          </td>
+          <td>${escapeHtml(app.interview_date || '-')}</td>
+          <td class="notes-cell" title="${escapeHtml(app.notes || '')}">${escapeHtml(app.notes || '-')}</td>
+          <td style="text-align: center;">
+            <div class="actions-cell" style="justify-content: center;">
+              <button class="btn btn-outline btn-edit" data-id="${app.id}" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" title="Chỉnh sửa">
+                ✏️
+              </button>
+              <button class="btn btn-danger btn-delete" data-id="${app.id}" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" title="Xóa">
+                🗑️
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    appTableBody.innerHTML = quickAddHtml + rowsHtml;
+    rebindQuickAddEvents();
+    bindRowEvents();
+  }
+
+  // Escape HTML to prevent XSS
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Bind Events for Quick Add
+  function rebindQuickAddEvents() {
+    const btnAdd = document.getElementById('btnQuickAdd');
+    if (btnAdd) {
+      btnAdd.onclick = handleQuickAdd;
+    }
+
+    const inputs = [
+      document.getElementById('quickCompany'),
+      document.getElementById('quickPosition'),
+      document.getElementById('quickInterviewDate'),
+      document.getElementById('quickNotes')
+    ];
+
+    inputs.forEach(input => {
+      if (input) {
+        input.onkeypress = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleQuickAdd();
+          }
+        };
+      }
+    });
+  }
+
+  // Handle Quick Add
+  async function handleQuickAdd() {
+    const company = document.getElementById('quickCompany').value.trim();
+    const position = document.getElementById('quickPosition').value.trim();
+    const applied_date = document.getElementById('quickAppliedDate').value;
+    const status = document.getElementById('quickStatus').value;
+    const interview_date = document.getElementById('quickInterviewDate').value.trim();
+    const notes = document.getElementById('quickNotes').value.trim();
+
+    if (!company) {
+      alert('Vui lòng nhập tên Công Ty!');
+      document.getElementById('quickCompany').focus();
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company, position, applied_date, status, interview_date, notes })
+      });
+      const json = await res.json();
+
+      if (json.success) {
+        // Clear quick inputs
+        document.getElementById('quickCompany').value = '';
+        document.getElementById('quickPosition').value = '';
+        document.getElementById('quickInterviewDate').value = '';
+        document.getElementById('quickNotes').value = '';
+        document.getElementById('quickCompany').focus();
+
+        // Refresh data
+        await fetchApplications();
+        await fetchStats();
+      } else {
+        alert(json.message || 'Lỗi thêm dữ liệu');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Lỗi kết nối tới máy chủ');
+    }
+  }
+
+  // Bind Events for Row Items (Edit, Delete, Inline Status Change)
+  function bindRowEvents() {
+    // Inline Status Change
+    document.querySelectorAll('.inline-status-select').forEach(select => {
+      select.addEventListener('change', async (e) => {
+        const id = e.target.getAttribute('data-id');
+        const newStatus = e.target.value;
+
+        try {
+          const res = await fetch(`/api/applications/${id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+          });
+          const json = await res.json();
+          if (json.success) {
+            await fetchApplications();
+            await fetchStats();
+          }
+        } catch (err) {
+          console.error('Error updating status:', err);
+        }
+      });
+    });
+
+    // Edit Button
+    document.querySelectorAll('.btn-edit').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const id = btn.getAttribute('data-id');
+        const app = applicationsData.find(a => a.id == id);
+        if (app) {
+          openEditModal(app);
+        }
+      });
+    });
+
+    // Delete Button
+    document.querySelectorAll('.btn-delete').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const id = btn.getAttribute('data-id');
+        const app = applicationsData.find(a => a.id == id);
+        if (confirm(`Bạn có chắc chắn muốn xóa lượt apply vào "${app.company}"?`)) {
+          try {
+            const res = await fetch(`/api/applications/${id}`, { method: 'DELETE' });
+            const json = await res.json();
+            if (json.success) {
+              await fetchApplications();
+              await fetchStats();
+            }
+          } catch (err) {
+            console.error('Error deleting application:', err);
+          }
+        }
+      });
+    });
+  }
+
+  // Open Modal for Add / Edit
+  function openAddModal() {
+    modalTitle.textContent = 'Thêm Lượt Apply Mới';
+    appForm.reset();
+    appIdInput.value = '';
+    appliedDateInput.value = today;
+    statusSelect.value = 'APPLIED';
+    appModal.classList.add('show');
+    companyInput.focus();
+  }
+
+  function openEditModal(app) {
+    modalTitle.textContent = `Chỉnh sửa: ${app.company}`;
+    appIdInput.value = app.id;
+    companyInput.value = app.company;
+    positionInput.value = app.position || '';
+    appliedDateInput.value = app.applied_date || today;
+    statusSelect.value = app.status || 'APPLIED';
+    interviewDateInput.value = app.interview_date || '';
+    notesInput.value = app.notes || '';
+    appModal.classList.add('show');
+  }
+
+  function closeModal() {
+    appModal.classList.remove('show');
+  }
+
+  // Modal Submit Form
+  appForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = appIdInput.value;
+    const data = {
+      company: companyInput.value.trim(),
+      position: positionInput.value.trim(),
+      applied_date: appliedDateInput.value,
+      status: statusSelect.value,
+      interview_date: interviewDateInput.value.trim(),
+      notes: notesInput.value.trim()
+    };
+
+    const url = id ? `/api/applications/${id}` : '/api/applications';
+    const method = id ? 'PUT' : 'POST';
+
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const json = await res.json();
+
+      if (json.success) {
+        closeModal();
+        await fetchApplications();
+        await fetchStats();
+      } else {
+        alert(json.message || 'Có lỗi xảy ra');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Không thể kết nối máy chủ');
+    }
+  });
+
+  // Event Listeners for Filters
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.getAttribute('data-status');
+      fetchApplications();
+    });
+  });
+
+  // Search Input Debounce
+  let searchTimeout = null;
+  searchInput.addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      currentSearch = e.target.value.trim();
+      fetchApplications();
+    }, 300);
+  });
+
+  // Sort Select
+  sortSelect.addEventListener('change', (e) => {
+    currentSort = e.target.value;
+    fetchApplications();
+  });
+
+  // Modal triggers
+  btnOpenAddModal.onclick = openAddModal;
+  btnCloseModal.onclick = closeModal;
+  btnCancelModal.onclick = closeModal;
+
+  appModal.addEventListener('click', (e) => {
+    if (e.target === appModal) closeModal();
+  });
+
+  // Export to CSV
+  btnExport.addEventListener('click', () => {
+    if (applicationsData.length === 0) {
+      alert('Không có dữ liệu để xuất file');
+      return;
+    }
+
+    const headers = ['ID', 'Tên Công Ty', 'Vị Trí', 'Ngày Apply', 'Trạng Thái', 'Ngày Phỏng Vấn', 'Ghi Chú'];
+    const csvRows = [headers.join(',')];
+
+    applicationsData.forEach(app => {
+      const row = [
+        app.id,
+        `"${(app.company || '').replace(/"/g, '""')}"`,
+        `"${(app.position || '').replace(/"/g, '""')}"`,
+        `"${app.applied_date || ''}"`,
+        `"${app.status || ''}"`,
+        `"${(app.interview_date || '').replace(/"/g, '""')}"`,
+        `"${(app.notes || '').replace(/"/g, '""')}"`
+      ];
+      csvRows.push(row.join(','));
+    });
+
+    const csvContent = '\uFEFF' + csvRows.join('\n'); // Add BOM for Excel UTF-8 support
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `CV_Applications_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Import JSON / CSV
+  btnImport.addEventListener('click', () => {
+    importFileInput.click();
+  });
+
+  importFileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const text = evt.target.result;
+        let items = [];
+
+        if (file.name.endsWith('.json')) {
+          items = JSON.parse(text);
+        } else if (file.name.endsWith('.csv')) {
+          // Simple CSV Parser
+          const lines = text.split('\n').map(l => l.trim()).filter(l => l);
+          if (lines.length > 1) {
+            for (let i = 1; i < lines.length; i++) {
+              const cols = lines[i].split(',').map(c => c.replace(/^"|"$/g, '').replace(/""/g, '"'));
+              if (cols.length >= 2) {
+                items.push({
+                  company: cols[1] || cols[0],
+                  position: cols[2] || '',
+                  applied_date: cols[3] || today,
+                  status: cols[4] || 'APPLIED',
+                  interview_date: cols[5] || '',
+                  notes: cols[6] || ''
+                });
+              }
+            }
+          }
+        }
+
+        if (items.length > 0) {
+          const res = await fetch('/api/applications/batch-import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items })
+          });
+          const json = await res.json();
+          alert(json.message);
+          fetchApplications();
+          fetchStats();
+        } else {
+          alert('Không tìm thấy dữ liệu hợp lệ trong file');
+        }
+      } catch (err) {
+        alert('Lỗi đọc file: ' + err.message);
+      }
+      importFileInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  // Initial Load
+  fetchStats();
+  fetchApplications();
+});

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CV Application Tracker - Quản lý Tiến độ Apply CV</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📊</text></svg>">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">📑</div>
+        <div class="brand-text">
+          <h1>CV Application Tracker</h1>
+          <p>Bảng quản lý & theo dõi tiến độ nộp CV ứng tuyển</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-outline" id="btnExport">
+          <span>📤</span> Xuất CSV
+        </button>
+        <button class="btn btn-outline" id="btnImport">
+          <span>📥</span> Nhập Dữ Liệu
+        </button>
+        <button class="btn btn-primary" id="btnOpenAddModal">
+          <span>➕</span> Thêm lượt Apply
+        </button>
+      </div>
+    </header>
+
+    <!-- Stats Bar -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">📌</div>
+        <div class="stat-info">
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-label">Tổng CV đã nộp</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(245, 158, 11, 0.15); color: #fbbf24;">🤝</div>
+        <div class="stat-info">
+          <div class="stat-value" id="statInterview">0</div>
+          <div class="stat-label">Sắp / Đã Phỏng vấn</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">🎉</div>
+        <div class="stat-info">
+          <div class="stat-value" id="statOffered">0</div>
+          <div class="stat-label">Nhận Offer</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background: rgba(239, 68, 68, 0.15); color: #f87171;">💔</div>
+        <div class="stat-info">
+          <div class="stat-value" id="statRejected">0</div>
+          <div class="stat-label">Bị Từ Chối</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toolbar & Filters -->
+    <div class="toolbar">
+      <div class="filters-group">
+        <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600; margin-right: 0.25rem;">LỌC:</span>
+        <button class="filter-btn active" data-status="ALL">Tất cả</button>
+        <button class="filter-btn" data-status="APPLIED">🟡 Đã Nộp</button>
+        <button class="filter-btn" data-status="INTERVIEW">🟣 Phỏng Vấn</button>
+        <button class="filter-btn" data-status="OFFERED">🟢 Offer</button>
+        <button class="filter-btn" data-status="REJECTED">🔴 Từ Chối</button>
+        <button class="filter-btn" data-status="WITHDRAWN">⚪ Đã Hủy</button>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <div class="search-box">
+          <span>🔍</span>
+          <input type="text" id="searchInput" placeholder="Tìm tên công ty, vị trí, ghi chú...">
+        </div>
+        <select class="table-select" id="sortSelect" style="width: auto; min-width: 150px;">
+          <option value="newest">Mới nhất trước</option>
+          <option value="oldest">Cũ nhất trước</option>
+          <option value="company">Tên Công Ty (A-Z)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Spreadsheet Table View -->
+    <div class="table-container">
+      <table class="spreadsheet-table">
+        <thead>
+          <tr>
+            <th style="width: 20%;">Công ty</th>
+            <th style="width: 16%;">Vị trí / Role</th>
+            <th style="width: 12%;">Ngày Apply</th>
+            <th style="width: 15%;">Trạng thái</th>
+            <th style="width: 15%;">Ngày phỏng vấn</th>
+            <th>Ghi chú (Notes)</th>
+            <th style="width: 100px; text-align: center;">Thao tác</th>
+          </tr>
+        </thead>
+        <tbody id="appTableBody">
+          <!-- Quick Inline Add Row -->
+          <tr class="quick-add-row">
+            <td>
+              <input type="text" id="quickCompany" class="table-input" placeholder="Tên Công Ty..." required>
+            </td>
+            <td>
+              <input type="text" id="quickPosition" class="table-input" placeholder="Vị trí apply...">
+            </td>
+            <td>
+              <input type="date" id="quickAppliedDate" class="table-input">
+            </td>
+            <td>
+              <select id="quickStatus" class="table-select">
+                <option value="APPLIED">🟡 Đã nộp CV</option>
+                <option value="INTERVIEW">🟣 Phỏng vấn</option>
+                <option value="OFFERED">🟢 Offer</option>
+                <option value="REJECTED">🔴 Bị từ chối</option>
+                <option value="WITHDRAWN">⚪ Đã hủy</option>
+              </select>
+            </td>
+            <td>
+              <input type="text" id="quickInterviewDate" class="table-input" placeholder="dd/mm/yyyy hh:mm">
+            </td>
+            <td>
+              <input type="text" id="quickNotes" class="table-input" placeholder="Ghi chú nhanh...">
+            </td>
+            <td style="text-align: center;">
+              <button class="btn btn-primary" id="btnQuickAdd" style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+                ✚ Thêm
+              </button>
+            </td>
+          </tr>
+          <!-- Rows will be rendered dynamically by app.js -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Modal Add/Edit Application -->
+  <div class="modal-backdrop" id="appModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">Thêm Lượt Apply Mới</h3>
+        <button class="close-btn" id="btnCloseModal">&times;</button>
+      </div>
+      <form id="appForm">
+        <input type="hidden" id="appId">
+        <div class="form-group">
+          <label for="company">Tên Công Ty *</label>
+          <input type="text" id="company" class="form-control" placeholder="Ví dụ: Công ty Công Nghệ A" required>
+        </div>
+        <div class="form-group">
+          <label for="position">Vị Trí Ung Tuyển</label>
+          <input type="text" id="position" class="form-control" placeholder="Ví dụ: Backend NodeJS Engineer">
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label for="applied_date">Ngày Apply *</label>
+            <input type="date" id="applied_date" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label for="status">Trạng Thái *</label>
+            <select id="status" class="form-control">
+              <option value="APPLIED">🟡 Đã nộp CV (Applied)</option>
+              <option value="INTERVIEW">🟣 Phỏng vấn (Interview Scheduled)</option>
+              <option value="OFFERED">🟢 Nhận Offer (Offered)</option>
+              <option value="REJECTED">🔴 Bị Từ Chối (Rejected)</option>
+              <option value="WITHDRAWN">⚪ Đã Hủy / Rút CV (Withdrawn)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="interview_date">Thời Gian / Chi Tiết Phỏng Vấn</label>
+          <input type="text" id="interview_date" class="form-control" placeholder="Ví dụ: 14:00 05/08/2026 (Vòng Tech)">
+        </div>
+        <div class="form-group">
+          <label for="notes">Ghi Chú (Notes)</label>
+          <textarea id="notes" class="form-control" placeholder="Yêu cầu mức lương, thông tin HR, dặn dò phỏng vấn..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="btnCancelModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnSave">Lưu Thông Tin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for Import -->
+  <input type="file" id="importFileInput" accept=".json,.csv" style="display: none;">
+
+  <script src="js/app.js"></script>
+</body>
+</html>

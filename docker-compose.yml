@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  cv-tracker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cv-tracker-app
+    restart: always
+    ports:
+      - "3667:3667"
+    environment:
+      - PORT=3667
+      - NODE_ENV=production
+      - DB_PATH=/app/data/cv_tracker.db
+    volumes:
+      - ./data:/app/data
