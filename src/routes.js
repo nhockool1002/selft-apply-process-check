@@ -195,14 +195,15 @@ router.post('/applications/batch-import', async (req, res) => {
     for (const item of items) {
       if (item.company && item.company.trim()) {
         await queryRun(
-          `INSERT INTO applications (company, position, applied_date, status, interview_date, notes)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO applications (company, position, applied_date, status, interview_date, start_date, notes)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
             item.company.trim(),
             item.position || '',
             item.applied_date || new Date().toISOString().split('T')[0],
             item.status || 'APPLIED',
             item.interview_date || '',
+            item.start_date || '',
             item.notes || ''
           ]
         );

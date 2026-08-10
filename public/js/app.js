@@ -56,6 +56,17 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnExport = document.getElementById('btnExport');
   const btnImport = document.getElementById('btnImport');
   const importFileInput = document.getElementById('importFileInput');
+  const importModal = document.getElementById('importModal');
+  const btnCloseImportModal = document.getElementById('btnCloseImportModal');
+  const btnCancelImportModal = document.getElementById('btnCancelImportModal');
+  const importTabFile = document.getElementById('importTabFile');
+  const importTabPaste = document.getElementById('importTabPaste');
+  const importPaneFile = document.getElementById('importPaneFile');
+  const importPanePaste = document.getElementById('importPanePaste');
+  const btnChooseFile = document.getElementById('btnChooseFile');
+  const importFileName = document.getElementById('importFileName');
+  const importJsonText = document.getElementById('importJsonText');
+  const btnSubmitImportPaste = document.getElementById('btnSubmitImportPaste');
 
   // State
   let currentFilter = 'ALL';
@@ -614,13 +625,72 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Import JSON / CSV
-  btnImport.addEventListener('click', () => {
+  const normalizeImportItems = (parsed) => {
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && Array.isArray(parsed.items)) return parsed.items;
+    return [];
+  };
+
+  const submitImportItems = async (items) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      alert('Không tìm thấy dữ liệu hợp lệ để nhập');
+      return;
+    }
+    try {
+      const res = await fetch('/api/applications/batch-import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items })
+      });
+      const json = await res.json();
+      alert(json.message);
+      closeImportModal();
+      fetchApplications();
+      fetchStats();
+    } catch (err) {
+      alert('Lỗi nhập dữ liệu: ' + err.message);
+    }
+  };
+
+  const switchImportTab = (tab) => {
+    const isFile = tab === 'file';
+    importTabFile.classList.toggle('active', isFile);
+    importTabPaste.classList.toggle('active', !isFile);
+    importPaneFile.style.display = isFile ? 'block' : 'none';
+    importPanePaste.style.display = isFile ? 'none' : 'block';
+    btnSubmitImportPaste.style.display = isFile ? 'none' : 'inline-flex';
+  };
+
+  const openImportModal = () => {
+    importModal.classList.add('show');
+    switchImportTab('file');
+  };
+
+  const closeImportModal = () => {
+    importModal.classList.remove('show');
+    importJsonText.value = '';
+    importFileName.textContent = '';
+    importFileInput.value = '';
+  };
+
+  btnImport.addEventListener('click', openImportModal);
+  btnCloseImportModal.addEventListener('click', closeImportModal);
+  btnCancelImportModal.addEventListener('click', closeImportModal);
+  importModal.addEventListener('click', (e) => {
+    if (e.target === importModal) closeImportModal();
+  });
+
+  importTabFile.addEventListener('click', () => switchImportTab('file'));
+  importTabPaste.addEventListener('click', () => switchImportTab('paste'));
+
+  btnChooseFile.addEventListener('click', () => {
     importFileInput.click();
   });
 
   importFileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    importFileName.textContent = `Đã chọn: ${file.name}`;
 
     const reader = new FileReader();
     reader.onload = async (evt) => {
@@ -629,7 +699,7 @@ document.addEventListener('DOMContentLoaded', () => {
         let items = [];
 
         if (file.name.endsWith('.json')) {
-          items = JSON.parse(text);
+          items = normalizeImportItems(JSON.parse(text));
         } else if (file.name.endsWith('.csv')) {
           // Simple CSV Parser
           const lines = text.split('\n').map(l => l.trim()).filter(l => l);
@@ -650,25 +720,27 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
 
-        if (items.length > 0) {
-          const res = await fetch('/api/applications/batch-import', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ items })
-          });
-          const json = await res.json();
-          alert(json.message);
-          fetchApplications();
-          fetchStats();
-        } else {
-          alert('Không tìm thấy dữ liệu hợp lệ trong file');
-        }
+        await submitImportItems(items);
       } catch (err) {
         alert('Lỗi đọc file: ' + err.message);
+        importFileInput.value = '';
       }
-      importFileInput.value = '';
     };
     reader.readAsText(file);
+  });
+
+  btnSubmitImportPaste.addEventListener('click', async () => {
+    const text = importJsonText.value.trim();
+    if (!text) {
+      alert('Vui lòng dán dữ liệu JSON trước khi nhập');
+      return;
+    }
+    try {
+      const items = normalizeImportItems(JSON.parse(text));
+      await submitImportItems(items);
+    } catch (err) {
+      alert('JSON không hợp lệ: ' + err.message);
+    }
   });
 
   // Initial Load
